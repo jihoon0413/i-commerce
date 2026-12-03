@@ -1,14 +1,17 @@
 package com.example.i_commerce.domain.order.client;
 
 import com.example.i_commerce.domain.order.exception.PaymentErrorCode;
+import com.example.i_commerce.domain.order.exception.PaymentGatewayTimeoutException;
 import com.example.i_commerce.domain.order.service.dto.PaymentCancelRequest;
 import com.example.i_commerce.domain.order.service.dto.PaymentConfirmRequest;
 import com.example.i_commerce.global.exception.AppException;
 import io.github.resilience4j.retry.annotation.Retry;
+import io.netty.handler.timeout.ReadTimeoutException;
 import jakarta.annotation.PostConstruct;
 import java.util.Base64;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.concurrent.TimeoutException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Profile;
@@ -42,7 +45,22 @@ public class TossPaymentClient implements PaymentClient {
         params.put("amount", dto.amount());
         params.put("paymentKey", dto.paymentKey());
 
-        return executePost(url, params);
+        try {
+            return executePost(url, params);
+        } catch (WebClientRequestException e) {
+            if (isResponseUncertain(e)) {
+                throw new PaymentGatewayTimeoutException(e);
+            }
+            throw e;
+        }
+    }
+
+    // 요청은 보냈지만 응답을 받지 못한 경우(read/response timeout)는 PG가 이미 승인을
+    // 처리했을 수 있다. 이 경우를 커넥션 자체가 안 된 경우(WebClientRequestException 그대로,
+    // 재시도 대상 유지)와 구분해, 재시도 대신 PG 상태조회 폴백으로 바로 넘긴다.
+    boolean isResponseUncertain(WebClientRequestException e) {
+        Throwable cause = e.getCause();
+        return cause instanceof ReadTimeoutException || cause instanceof TimeoutException;
     }
 
     @Override
