@@ -38,3 +38,4 @@ resilience4j.retry:
         - org.springframework.web.reactive.function.client.WebClientResponseException.Unauthorized
         - org.springframework.web.reactive.function.client.WebClientResponseException.Forbidden
         - org.springframework.web.reactive.function.client.WebClientResponseException.NotFound
+        - com.example.i_commerce.domain.order.exception.PaymentGatewayTimeoutException  # 응답 타임아웃: 재시도 대신 PG 상태조회로

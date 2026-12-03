@@ -36,6 +36,7 @@ public class AutoPaymentCancelService {
         Order order = payment.getOrder();
 
         try {
+            //TODO: 외부 pg사 연결 트랜잭션 분리
             Map<String, Object> response = tossPaymentClient.requestCanceled(dto);
 
             payment.failByOutOfStock(dto.paymentKey());
