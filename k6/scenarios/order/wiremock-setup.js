@@ -40,29 +40,25 @@ export function initTimeoutScenario() {
     // 1. 기존 규칙 초기화
     http.request('DELETE', wiremockAdminUrl);
 
-    // 2. 5초 지연(5000ms) 규칙 주입
+    // 2. 연결 리셋(CONNECTION_RESET_BY_PEER) 규칙 주입
+    // 주의: fixedDelayMilliseconds로 응답만 늦추는 방식은 WireMock이 TCP 연결을
+    // 이미 수락한 뒤 응답만 지연시키는 것이라 CONNECT_TIMEOUT_MILLIS(연결 타임아웃)를
+    // 전혀 재현하지 못한다. responseTimeout/ReadTimeoutHandler(60s)보다 짧은 지연은
+    // 애초에 어떤 타임아웃도 발생시키지 않고 그냥 느린 성공으로 끝난다.
+    // PG와의 연결 자체가 끊기는 상황(재시도 안전 구간)을 재현하려면 fault로
+    // 연결을 강제로 리셋시켜야 한다.
     const res = http.post(wiremockAdminUrl, JSON.stringify({
         request: {
             method: 'POST',
             url: '/confirm'
         },
         response: {
-            status: 200,
-            headers: { 'Content-Type': 'application/json' },
-            jsonBody: {
-                paymentKey: "{{jsonPath request.body '$.paymentKey'}}",
-                orderId: "{{jsonPath request.body '$.orderId'}}",
-                totalAmount: "{{jsonPath request.body '$.amount'}}",
-                status: "DONE",
-                approvedAt: "{{now}}"
-            },
-            // 핵심: 5초 뒤에 응답을 주도록 설정
-            fixedDelayMilliseconds: 5000
+            fault: "CONNECTION_RESET_BY_PEER"
         }
     }), { headers: { 'Content-Type': 'application/json' } });
 
     if (res.status === 201 || res.status === 200) {
-        console.log("================ [WireMock] 5초 지연 장애 모드로 주입 완료 ================");
+        console.log("================ [WireMock] 연결 리셋(CONNECTION_RESET_BY_PEER) 장애 모드로 주입 완료 ================");
     } else {
         console.error(`[WireMock 주입 실패] 상태코드: ${res.status}`);
     }
